@@ -2,13 +2,14 @@ import { useEffect } from "react";
 
 const ChatBot = () => {
   useEffect(() => {
+    // Load Kommunicate widget
     (function (d, m) {
       var kommunicateSettings = {
-        appId: "682912dc58f96151ffd994dddd5bd34c", // Your App ID
+        appId: "682912dc58f96151ffd994dddd5bd34c",
         popupWidget: true,
         automaticChatOpenOnNavigation: true,
-        botIds: ["jkotypc-ms4hv"], // Your Bot ID
-        assignee: "jkotypc-ms4hv", // Assign to your bot
+        botIds: ["jkotypc-ms4hv"],
+        assignee: "jkotypc-ms4hv",
       };
       var s = document.createElement("script");
       s.type = "text/javascript";
@@ -20,33 +21,73 @@ const ChatBot = () => {
       m._globals = kommunicateSettings;
     })(document, window.kommunicate || {});
 
-    // Remove branding + handle overlay toggle
-    const interval = setInterval(() => {
-      let iframe = document.querySelector("iframe#kommunicate-widget-iframe");
-      if (iframe) {
-        let doc = iframe.contentDocument || iframe.contentWindow.document;
+    // Format date as DD-MM-YYYY (DayName)
+    const formatDateWithDay = (date) => {
+      const d = new Date(date);
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = d.getFullYear();
+      const dayName = d.toLocaleString("en-IN", { weekday: "long" });
+      return `${day}-${month}-${year} (${dayName})`;
+    };
 
-        // Remove branding
-        let branding = doc.querySelector(".kommunicate-branding");
-        if (branding) branding.style.display = "none";
+    // Send message to bot
+    const sendMsg = (msg) => {
+      window.kommunicate.sendMessage(msg);
+    };
 
-        // Detect chat open/close
-        let chatContainer = doc.querySelector(".mck-box");
-        let overlay = document.querySelector(".overlay");
+    // Main listener
+    const msgListener = setInterval(() => {
+      const iframe = document.querySelector("#kommunicate-widget-iframe");
+      if (!iframe) return;
 
-        if (chatContainer && overlay) {
-          if (chatContainer.style.display !== "none") {
-            // Chat is open
-            overlay.style.display = "block";
-          } else {
-            // Chat is closed
-            overlay.style.display = "none";
-          }
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      const userMsgs = doc.querySelectorAll(".mck-msg-text");
+      if (userMsgs.length === 0) return;
+
+      const lastMsg = userMsgs[userMsgs.length - 1].innerText.toLowerCase();
+
+      if (lastMsg.includes("aaj") || lastMsg.includes("today")) {
+        sendMsg(`Aaj ki date hai ${formatDateWithDay(new Date())}`);
+      } 
+      else if (lastMsg.includes("kal") && !lastMsg.includes("beete")) {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        sendMsg(`Kal ki date hai ${formatDateWithDay(tomorrow)}`);
+      } 
+      else if (lastMsg.includes("parson") || lastMsg.includes("day after tomorrow")) {
+        const dayAfter = new Date();
+        dayAfter.setDate(dayAfter.getDate() + 2);
+        sendMsg(`Parson ki date hai ${formatDateWithDay(dayAfter)}`);
+      }
+      else if (lastMsg.includes("beete kal") || lastMsg.includes("yesterday")) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        sendMsg(`Kal ki date thi ${formatDateWithDay(yesterday)}`);
+      }
+      else if (lastMsg.includes("beete parson") || lastMsg.includes("day before yesterday")) {
+        const dayBefore = new Date();
+        dayBefore.setDate(dayBefore.getDate() - 2);
+        sendMsg(`Parson ki date thi ${formatDateWithDay(dayBefore)}`);
+      }
+      else {
+        const datePattern1 = /(\d{1,2})[-/](\d{1,2})[-/](\d{4})/;
+        const datePattern2 = /(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})/;
+
+        if (datePattern1.test(lastMsg)) {
+          const [, dd, mm, yyyy] = lastMsg.match(datePattern1);
+          const date = new Date(`${yyyy}-${mm}-${dd}`);
+          sendMsg(`Aapne jo date di hai: ${formatDateWithDay(date)}`);
+        } 
+        else if (datePattern2.test(lastMsg)) {
+          const [, dd, monthName, yyyy] = lastMsg.match(datePattern2);
+          const date = new Date(`${dd} ${monthName} ${yyyy}`);
+          sendMsg(`Aapne jo date di hai: ${formatDateWithDay(date)}`);
         }
       }
-    }, 500);
+    }, 1000);
 
-    return () => clearInterval(interval);
+    return () => clearInterval(msgListener);
   }, []);
 
   return null;
